@@ -116,6 +116,7 @@ class DomusLine : public PollingComponent,
   uint8_t read_cc2500_register(Cc2500Register reg);
   uint8_t read_cc2500_status_register(Cc2500StatusRegister reg);
   void read_cc2500_rx_fifo(uint8_t *data, uint8_t length);
+  bool wait_for_cc2500_ready();
   void write_cc2500_burst(Cc2500Register address, const uint8_t *data, uint8_t length);
   void poll_cc2500_rx_fifo();
   void process_received_packet(const uint8_t *packet, uint8_t length, bool crc_valid);
@@ -144,6 +145,7 @@ class DomusLine : public PollingComponent,
   uint8_t lastTemperature = 0;
   bool lightIsOn = false;
   bool writeCallbackIsRunning = false;
+  bool radio_io_failed_ = false;
   uint32_t last_receive_poll_ms = 0;
   uint8_t pending_rx_packet_length = 0;
   volatile bool receive_interrupt_pending_ = false;

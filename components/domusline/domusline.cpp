@@ -6,6 +6,7 @@ constexpr uint8_t CC2500_MAX_RX_PACKET_LENGTH = 61;
 constexpr uint8_t DOMUSLINE_RF_PAYLOAD_LENGTH = 14;
 constexpr uint8_t CC2500_GDO0_SYNC_WORD = 0x06;
 constexpr uint8_t CC2500_GDO0_PACKET_CRC_OK = 0x07;
+constexpr uint32_t CC2500_READY_TIMEOUT_US = 10000;
 
 namespace esphome {
 namespace domusline {
@@ -100,6 +101,9 @@ DomusLine::DomusLine() : PollingComponent(200) {}
 
     void DomusLine::loop()
     {
+        if (radio_io_failed_)
+            return;
+
         const uint32_t now = millis();
         portENTER_CRITICAL(&receive_mux_);
         const bool interrupt_pending = receive_interrupt_pending_;
@@ -191,11 +195,15 @@ DomusLine::DomusLine() : PollingComponent(200) {}
 
     void DomusLine::transfer_cc2500_bytes(const uint8_t *data, uint8_t length)
     {
+        if (radio_io_failed_)
+            return;
+
         this->enable();
         delayMicroseconds(5);
-        while (gpio_get_level(static_cast<gpio_num_t>(this->ready_pin_)) != 0)  // Wait for MISO to be low
+        if (!wait_for_cc2500_ready())
         {
-            delayMicroseconds(2);
+            this->disable();
+            return;
         }
 
         this->write_array(data, length);
@@ -203,6 +211,24 @@ DomusLine::DomusLine() : PollingComponent(200) {}
         
         this->disable();
         delayMicroseconds(40);
+    }
+
+    bool DomusLine::wait_for_cc2500_ready()
+    {
+        const uint32_t start = micros();
+        while (gpio_get_level(static_cast<gpio_num_t>(this->ready_pin_)) != 0)
+        {
+            if (micros() - start >= CC2500_READY_TIMEOUT_US)
+            {
+                radio_io_failed_ = true;
+                ESP_LOGE("domusline", "CC2500 MISO did not become ready within %u us; stopping radio I/O",
+                         CC2500_READY_TIMEOUT_US);
+                this->mark_failed();
+                return false;
+            }
+            delayMicroseconds(2);
+        }
+        return true;
     }
     
     void DomusLine::send_cc2500_strobe(Cc2500Strobe strobe)
@@ -219,11 +245,15 @@ DomusLine::DomusLine() : PollingComponent(200) {}
 
     uint8_t DomusLine::read_cc2500_register(Cc2500Register reg)
     {
+        if (radio_io_failed_)
+            return 0xFF;
+
         this->enable();
         delayMicroseconds(5);
-        while (gpio_get_level(static_cast<gpio_num_t>(this->ready_pin_)) != 0)
+        if (!wait_for_cc2500_ready())
         {
-            delayMicroseconds(2);
+            this->disable();
+            return 0xFF;
         }
 
         this->transfer_byte(static_cast<uint8_t>(reg) | 0x80);
@@ -236,10 +266,16 @@ DomusLine::DomusLine() : PollingComponent(200) {}
 
     uint8_t DomusLine::read_cc2500_status_register(Cc2500StatusRegister reg)
     {
+        if (radio_io_failed_)
+            return 0xFF;
+
         this->enable();
         delayMicroseconds(5);
-        while (gpio_get_level(static_cast<gpio_num_t>(this->ready_pin_)) != 0)
-            delayMicroseconds(2);
+        if (!wait_for_cc2500_ready())
+        {
+            this->disable();
+            return 0xFF;
+        }
 
         this->transfer_byte(static_cast<uint8_t>(reg) | 0xC0);
         const uint8_t value = this->transfer_byte(0xFF);
@@ -251,10 +287,16 @@ DomusLine::DomusLine() : PollingComponent(200) {}
 
     void DomusLine::read_cc2500_rx_fifo(uint8_t *data, uint8_t length)
     {
+        if (radio_io_failed_)
+            return;
+
         this->enable();
         delayMicroseconds(5);
-        while (gpio_get_level(static_cast<gpio_num_t>(this->ready_pin_)) != 0)
-            delayMicroseconds(2);
+        if (!wait_for_cc2500_ready())
+        {
+            this->disable();
+            return;
+        }
 
         this->transfer_byte(static_cast<uint8_t>(Cc2500Register::TX_FIFO) | 0xC0);
         for (uint8_t i = 0; i < length; i++)
@@ -282,6 +324,9 @@ DomusLine::DomusLine() : PollingComponent(200) {}
 
     void DomusLine::poll_cc2500_rx_fifo()
     {
+        if (radio_io_failed_)
+            return;
+
         while (true)
         {
             const uint8_t rx_bytes = read_cc2500_status_register(Cc2500StatusRegister::RXBYTES);
