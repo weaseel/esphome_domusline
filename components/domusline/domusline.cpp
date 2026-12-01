@@ -142,7 +142,6 @@ DomusLine::DomusLine() : PollingComponent(200) {}
     {
         writeCallbackIsRunning = true;
         // This will be called by the light to get a new state to be written.
-        state->set_gamma_correct(1.0);
         uint8_t currentTemperature, currentBrightness;
         
         get_current_values(state, currentTemperature, currentBrightness);
@@ -281,41 +280,44 @@ DomusLine::DomusLine() : PollingComponent(200) {}
 
     void DomusLine::poll_cc2500_rx_fifo()
     {
-        const uint8_t rx_bytes = read_cc2500_status_register(Cc2500StatusRegister::RXBYTES);
-        if (rx_bytes & 0x80)
+        while (true)
         {
-            ESP_LOGW("domusline", "CC2500 RX FIFO overflow; flushing receive data");
-            flush_cc2500_rx_fifo();
-            return;
-        }
-
-        uint8_t available = rx_bytes & 0x7F;
-        if (pending_rx_packet_length == 0)
-        {
-            if (available == 0)
-                return;
-
-            read_cc2500_rx_fifo(&pending_rx_packet_length, 1);
-            available--;
-            if (pending_rx_packet_length == 0 || pending_rx_packet_length > CC2500_MAX_RX_PACKET_LENGTH)
+            const uint8_t rx_bytes = read_cc2500_status_register(Cc2500StatusRegister::RXBYTES);
+            if (rx_bytes & 0x80)
             {
-                ESP_LOGW("domusline", "Invalid CC2500 RX packet length: %u", pending_rx_packet_length);
+                ESP_LOGW("domusline", "CC2500 RX FIFO overflow; flushing receive data");
                 flush_cc2500_rx_fifo();
                 return;
             }
+
+            uint8_t available = rx_bytes & 0x7F;
+            if (pending_rx_packet_length == 0)
+            {
+                if (available == 0)
+                    return;
+
+                read_cc2500_rx_fifo(&pending_rx_packet_length, 1);
+                available--;
+                if (pending_rx_packet_length == 0 || pending_rx_packet_length > CC2500_MAX_RX_PACKET_LENGTH)
+                {
+                    ESP_LOGW("domusline", "Invalid CC2500 RX packet length: %u", pending_rx_packet_length);
+                    flush_cc2500_rx_fifo();
+                    return;
+                }
+            }
+
+            const uint8_t bytes_needed = pending_rx_packet_length + 2;
+            if (available < bytes_needed)
+                return;
+
+            uint8_t packet_and_status[CC2500_MAX_RX_PACKET_LENGTH + 2];
+            const uint8_t packet_length = pending_rx_packet_length;
+            read_cc2500_rx_fifo(packet_and_status, bytes_needed);
+            pending_rx_packet_length = 0;
+
+            const bool crc_valid = (packet_and_status[packet_length + 1] & 0x80) != 0;
+            process_received_packet(packet_and_status, packet_length, crc_valid);
         }
-
-        const uint8_t bytes_needed = pending_rx_packet_length + 2;
-        if (available < bytes_needed)
-            return;
-
-        uint8_t packet_and_status[CC2500_MAX_RX_PACKET_LENGTH + 2];
-        const uint8_t packet_length = pending_rx_packet_length;
-        read_cc2500_rx_fifo(packet_and_status, bytes_needed);
-        pending_rx_packet_length = 0;
-
-        const bool crc_valid = (packet_and_status[packet_length + 1] & 0x80) != 0;
-        process_received_packet(packet_and_status, packet_length, crc_valid);
     }
 
     void DomusLine::process_received_packet(const uint8_t *packet, uint8_t length, bool crc_valid)
@@ -459,7 +461,7 @@ DomusLine::DomusLine() : PollingComponent(200) {}
         write_cc2500_register(Cc2500Register::TEST0, 0x0B);
         write_cc2500_register(Cc2500Register::IOCFG2, 0x29);
         write_cc2500_register(Cc2500Register::IOCFG0, gdo0_signal_config());
-        write_cc2500_register(Cc2500Register::PKTCTRL1, 0x04);
+        write_cc2500_register(Cc2500Register::PKTCTRL1, 0x0C);
         write_cc2500_register(Cc2500Register::PKTCTRL0, 0x05);
         write_cc2500_register(Cc2500Register::ADDR, 0x01);
         write_cc2500_register(Cc2500Register::PKTLEN, 0xFF);
