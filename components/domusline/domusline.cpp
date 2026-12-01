@@ -429,10 +429,16 @@ DomusLine::DomusLine() : PollingComponent(200) {}
             return;
 
         auto values = light_state_->remote_values;
+        const auto traits = light_state_->get_traits();
+        const float min_mireds = traits.get_min_mireds();
+        const float max_mireds = traits.get_max_mireds();
+        const float color_temperature =
+            max_mireds - (static_cast<float>(argument) / 255.0f) * (max_mireds - min_mireds);
         switch (command)
         {
             case DomusLineCommand::LIGHT_ON:
                 values.set_color_mode(light::ColorMode::COLD_WARM_WHITE);
+                values.set_color_temperature(color_temperature);
                 values.set_cold_white(argument / 255.0f);
                 values.set_warm_white((255 - argument) / 255.0f);
                 values.set_state(true);
@@ -445,6 +451,7 @@ DomusLine::DomusLine() : PollingComponent(200) {}
                 break;
             case DomusLineCommand::SET_COLOR_TEMPERATURE:
                 values.set_color_mode(light::ColorMode::COLD_WARM_WHITE);
+                values.set_color_temperature(color_temperature);
                 values.set_cold_white(argument / 255.0f);
                 values.set_warm_white((255 - argument) / 255.0f);
                 lastTemperature = argument;
