@@ -25,6 +25,7 @@ light:
     name: "Domus Line"
     cs_pin: 0
     rx_enabled: false
+    payload_id: 0x7AEF
     gdo0_pin: 2 # XIAO D2; unused while RX is disabled
 
 api:

@@ -23,6 +23,7 @@ spi:
 light:
   - platform: domusline
     rx_enabled: false
+    payload_id: 0x7AEF
     output_id: domusline_radio
     name: "Domus Line"
     cs_pin: 0
@@ -34,6 +35,8 @@ This pin example is for the Seeed Studio XIAO ESP32C6 and requires ESP-IDF. The 
 `rx_enabled` controls reception and defaults to `true`. Set it to `false` to disable RX; the CC2500 then stays idle between transmissions, FIFO polling and the optional GDO0 interrupt are disabled, and commands from the physical remote will not synchronize Home Assistant state. SPI MISO is still required for CC2500 readiness during transmission.
 
 The component defaults to `cs_pin: 5`, matching the original implementation. It automatically uses the SPI bus `miso_pin` as the CC2500 ready signal, so no separate `ready_pin` setting is needed. Existing configurations may keep `ready_pin`, but it must match `miso_pin`. `gdo0_pin` is optional when RX is enabled: when configured, the CC2500 signals a CRC-valid received packet on GDO0 and the ESP32 handles it by interrupt; without it, the component polls the receive FIFO every 5 ms.
+
+`payload_id` is the two-byte Domus Line network/device ID in the frame prefix. It accepts a 16-bit hexadecimal value and defaults to `0x7AEF`. Configure it as `payload_id: 0x1234` to transmit `12 34` and accept only frames using the same ID for receive filtering.
 
 ### Wiring
 
@@ -105,7 +108,7 @@ The FIFO bytes are laid out as follows:
 | --- | --- | --- |
 | 0 | `0x0E` | CC2500 variable packet length: 14 bytes follow in the RF payload, through the `0x16` trailer. |
 | 1 | `0x68` | Fixed protocol framing byte. |
-| 2-4 | `0x05 0x7A 0xEF` | Fixed Domus Line command prefix. |
+| 2-4 | `0x05 0x7A 0xEF` | Domus Line command prefix; `0x7A 0xEF` is configurable through `payload_id` and defaults to `0x7AEF`. |
 | 5 | `OP` | Domus Line operation code. |
 | 6 | `ARG` | Operation argument; color-temperature commands use the current temperature value. |
 | 7-12 | six `0x00` bytes | Reserved/padding bytes included in the checksum. |

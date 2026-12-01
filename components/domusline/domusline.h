@@ -23,6 +23,7 @@ class DomusLine : public PollingComponent,
   void set_ready_pin(uint8_t pin);
   void set_gdo0_pin(GPIOPin *pin);
   void set_rx_enabled(bool enabled);
+  void set_payload_id(uint16_t payload_id);
   void set_version(const char *version);
   void send_test_command(int opcode, int argument, int repetitions);
 
@@ -141,6 +142,8 @@ class DomusLine : public PollingComponent,
   uint8_t ready_pin_{19};
   GPIOPin *gdo0_pin_{nullptr};
   bool rx_enabled_{true};
+  uint8_t payload_id_high_{0x7A};
+  uint8_t payload_id_low_{0xEF};
   const char *version_{"unknown"};
   uint8_t actualBrightness = 10;
   uint8_t setBrightness = 10;

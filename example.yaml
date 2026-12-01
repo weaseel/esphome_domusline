@@ -25,6 +25,7 @@ light:
     name: "Domus Line"
     cs_pin: 5
     rx_enabled: true
+    payload_id: 0x7AEF
     gdo0_pin: 4
 
 api:

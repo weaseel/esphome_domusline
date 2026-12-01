@@ -10,6 +10,24 @@ constexpr uint8_t CC2500_GDO0_HIGH_IMPEDANCE = 0x2E;
 constexpr uint32_t CC2500_READY_TIMEOUT_US = 10000;
 constexpr uint8_t CC2500_MCSM1_IDLE_AFTER_RX = 0x30;
 constexpr uint8_t CC2500_MCSM1_RX_AFTER_RX = 0x3C;
+constexpr uint8_t DOMUSLINE_TX_PACKET_LENGTH = 0x0E;
+constexpr uint8_t DOMUSLINE_TX_PAYLOAD_OFFSET = 2;
+constexpr uint8_t DOMUSLINE_TX_CHECKSUM_OFFSET = 13;
+constexpr uint8_t DOMUSLINE_PAYLOAD_LENGTH = 11;
+constexpr uint8_t DOMUSLINE_RX_CHECKSUM_OFFSET = 12;
+constexpr uint8_t DOMUSLINE_RX_TERMINATOR_OFFSET = 13;
+constexpr uint8_t DOMUSLINE_RX_PAYLOAD_OFFSET = 1;
+constexpr uint8_t DOMUSLINE_RX_SYNC_OFFSET = 0;
+constexpr uint8_t DOMUSLINE_RX_PAYLOAD_MARKER_OFFSET = 1;
+constexpr uint8_t DOMUSLINE_RX_PAYLOAD_ID_HIGH_OFFSET = 2;
+constexpr uint8_t DOMUSLINE_RX_PAYLOAD_ID_LOW_OFFSET = 3;
+constexpr uint8_t DOMUSLINE_OPCODE_OFFSET = 4;
+constexpr uint8_t DOMUSLINE_ARGUMENT_OFFSET = 5;
+constexpr uint8_t DOMUSLINE_RF_PADDING_BYTE = 0x00;
+constexpr uint8_t DOMUSLINE_RF_TRAILER = 0xFF;
+constexpr uint8_t DOMUSLINE_RF_PACKET_SYNC = 0x68;
+constexpr uint8_t DOMUSLINE_RF_PAYLOAD_MARKER = 0x05;
+constexpr uint8_t DOMUSLINE_RF_TERMINATOR = 0x16;
 
 namespace esphome {
 namespace domusline {
@@ -31,6 +49,11 @@ DomusLine::DomusLine() : PollingComponent(200) {}
     void DomusLine::set_ready_pin(uint8_t pin) { ready_pin_ = pin; }
     void DomusLine::set_gdo0_pin(GPIOPin *pin) { gdo0_pin_ = pin; }
     void DomusLine::set_rx_enabled(bool enabled) { rx_enabled_ = enabled; }
+    void DomusLine::set_payload_id(uint16_t payload_id)
+    {
+        payload_id_high_ = static_cast<uint8_t>((payload_id >> 8) & 0xFF);
+        payload_id_low_ = static_cast<uint8_t>(payload_id & 0xFF);
+    }
     void DomusLine::set_version(const char *version) { version_ = version; }
 
     void IRAM_ATTR DomusLine::gdo0_interrupt(DomusLine *arg)
@@ -385,19 +408,24 @@ DomusLine::DomusLine() : PollingComponent(200) {}
             return;
         }
 
-        if (length != DOMUSLINE_RF_PAYLOAD_LENGTH || packet[0] != 0x68 || packet[1] != 0x05 ||
-            packet[2] != 0x7A || packet[3] != 0xEF || packet[13] != 0x16)
+        if (length != DOMUSLINE_RF_PAYLOAD_LENGTH ||
+            packet[DOMUSLINE_RX_SYNC_OFFSET] != DOMUSLINE_RF_PACKET_SYNC ||
+            packet[DOMUSLINE_RX_PAYLOAD_MARKER_OFFSET] != DOMUSLINE_RF_PAYLOAD_MARKER ||
+            packet[DOMUSLINE_RX_PAYLOAD_ID_HIGH_OFFSET] != payload_id_high_ ||
+            packet[DOMUSLINE_RX_PAYLOAD_ID_LOW_OFFSET] != payload_id_low_ ||
+            packet[DOMUSLINE_RX_TERMINATOR_OFFSET] != DOMUSLINE_RF_TERMINATOR)
             return;
 
-        const uint8_t checksum = calculate_domusline_xor_checksum(packet + 1, 11);
-        if (packet[12] != checksum)
+        const uint8_t checksum =
+            calculate_domusline_xor_checksum(&packet[DOMUSLINE_RX_PAYLOAD_OFFSET], DOMUSLINE_PAYLOAD_LENGTH);
+        if (packet[DOMUSLINE_RX_CHECKSUM_OFFSET] != checksum)
         {
             ESP_LOGW("domusline", "Received Domus Line frame with invalid XOR checksum");
             return;
         }
 
-        const uint8_t opcode = packet[4];
-        const uint8_t argument = packet[5];
+        const uint8_t opcode = packet[DOMUSLINE_OPCODE_OFFSET];
+        const uint8_t argument = packet[DOMUSLINE_ARGUMENT_OFFSET];
         const char *command_name = "unknown";
         switch (static_cast<DomusLineCommand>(opcode))
         {
@@ -592,11 +620,17 @@ DomusLine::DomusLine() : PollingComponent(200) {}
         if (radio_io_failed_)
             return;
 
-        const uint8_t payload[] = {0x05, 0x7A, 0xEF, opcode, argument,
-                                   0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
-        uint8_t fifo_packet[] = {0x0E, 0x68, 0x05, 0x7A, 0xEF, opcode, argument,
-                                 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x16, 0xFF};
-        fifo_packet[13] = calculate_domusline_xor_checksum(payload, sizeof(payload));
+        uint8_t fifo_packet[] = {DOMUSLINE_TX_PACKET_LENGTH, DOMUSLINE_RF_PACKET_SYNC,
+                                 DOMUSLINE_RF_PAYLOAD_MARKER, payload_id_high_,
+                                 payload_id_low_, opcode, argument,
+                                 DOMUSLINE_RF_PADDING_BYTE, DOMUSLINE_RF_PADDING_BYTE,
+                                 DOMUSLINE_RF_PADDING_BYTE, DOMUSLINE_RF_PADDING_BYTE,
+                                 DOMUSLINE_RF_PADDING_BYTE, DOMUSLINE_RF_PADDING_BYTE,
+                                 DOMUSLINE_RF_PADDING_BYTE, DOMUSLINE_RF_TERMINATOR,
+                                 DOMUSLINE_RF_TRAILER};
+        fifo_packet[DOMUSLINE_TX_CHECKSUM_OFFSET] =
+            calculate_domusline_xor_checksum(&fifo_packet[DOMUSLINE_TX_PAYLOAD_OFFSET],
+                                             DOMUSLINE_PAYLOAD_LENGTH);
 
         ESP_LOGD("domusline", "Queue Domus Line command 0x%02X, argument 0x%02X",
                  opcode, argument);
