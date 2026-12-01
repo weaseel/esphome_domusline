@@ -45,6 +45,19 @@ Use the SPI pins configured in the ESPHome `spi:` block; their numbers depend on
 | 7 | GDO0 | GPIO4 | Optional receive interrupt (`gdo0_pin`). Leave unconnected when using polling. |
 | 8 | CSN | GPIO5 | Chip select (`cs_pin`). |
 
+For an ESP32-C6-DevKitC-1 using the included example, wire:
+
+| CC2500 board pin | Signal | ESP32-C6-DevKitC-1 pin | Purpose |
+| --- | --- | --- | --- |
+| 1 | GND | GND | Common ground. |
+| 2 | VCC | 3V3 | 3.3 V supply; do not connect to 5 V. |
+| 3 | SI / MOSI | GPIO7 | SPI controller-to-radio data. |
+| 4 | SCLK | GPIO6 | SPI clock. |
+| 5 | SO / MISO | GPIO3 | SPI radio-to-controller data and the ready signal. |
+| 6 | GDO2 | - | Not connected in this example. |
+| 7 | GDO0 | GPIO2 | Optional receive interrupt (`gdo0_pin`). Leave unconnected when using polling. |
+| 8 | CSN | GPIO0 | Chip select (`cs_pin`). |
+
 If your board uses different SPI pins, configure `clk_pin`, `mosi_pin`, and `miso_pin` for those pins. The component automatically uses the configured MISO GPIO as the ready signal. Configure `cs_pin` and `gdo0_pin` to match your wiring. ESP32-C6 requires the ESP-IDF framework; this component uses ESPHome's SPI and GPIO interfaces and works with ESP-IDF. The ESP32 and CC2500 must share ground and use 3.3 V logic.
 
 Use an ESP32 board and ensure the SPI and GPIO pin numbers match your wiring. ESP32-C6 requires the ESP-IDF framework. The light supports on/off, brightness, and tunable white from 175 to 333 mireds.

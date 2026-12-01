@@ -50,7 +50,7 @@ _SPI_FINAL_VALIDATE_SCHEMA = spi.final_validate_device_schema(
 
 
 def _final_validate(config):
-    config = _SPI_FINAL_VALIDATE_SCHEMA(config)
+    _SPI_FINAL_VALIDATE_SCHEMA(config)
     spi_config = fv.get_declaring_config(config[CONF_SPI_ID])
     miso_pin = spi_config[CONF_MISO_PIN][CONF_NUMBER]
     if CONF_READY_PIN in config and config[CONF_READY_PIN] != miso_pin:
