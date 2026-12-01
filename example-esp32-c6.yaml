@@ -1,8 +1,8 @@
 esphome:
-  name: domus-line-esp32-c6
+  name: domus-line-xiao-esp32-c6
 
 esp32:
-  board: esp32-c6-devkitc-1
+  board: seeed_xiao_esp32c6
   framework:
     type: esp-idf
 
@@ -15,17 +15,17 @@ external_components:
 logger:
 
 spi:
-  clk_pin: 6
-  mosi_pin: 7
-  miso_pin: 3
+  clk_pin: 19 # XIAO D8
+  mosi_pin: 18 # XIAO D10
+  miso_pin: 20 # XIAO D9
 
 light:
   - platform: domusline
     output_id: domusline_radio
     name: "Domus Line"
     cs_pin: 0
-    rx_enabled: true
-    gdo0_pin: 2
+    rx_enabled: false
+    gdo0_pin: 2 # XIAO D2; unused while RX is disabled
 
 api:
   actions:

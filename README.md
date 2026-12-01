@@ -15,19 +15,21 @@ external_components:
     components: [domusline]
 
 spi:
-  # Example pins for a classic ESP32 DevKit; choose pins supported by your board.
-  clk_pin: 18
-  mosi_pin: 23
-  miso_pin: 19
+  # Seeed Studio XIAO ESP32C6: D8, D10, and D9 respectively.
+  clk_pin: 19
+  mosi_pin: 18
+  miso_pin: 20
 
 light:
   - platform: domusline
+    rx_enabled: false
+    output_id: domusline_radio
     name: "Domus Line"
-    cs_pin: 5
-    rx_enabled: true
-    # Optional: connect CC2500 GDO0 to ESP32 GPIO4 for interrupt-driven RX
-    gdo0_pin: 4
+    cs_pin: 0
+    gdo0_pin: 2
 ```
+
+This pin example is for the Seeed Studio XIAO ESP32C6 and requires ESP-IDF. The CC2500 wiring is SCLK to D8 (GPIO19), MOSI to D10 (GPIO18), MISO/SO to D9 (GPIO20), CSN to D0 (GPIO0), and optional GDO0 to D2 (GPIO2). `rx_enabled: false` disables receive polling and the GDO0 interrupt; GDO0 can be left unconnected in this configuration.
 
 `rx_enabled` controls reception and defaults to `true`. Set it to `false` to disable RX; the CC2500 then stays idle between transmissions, FIFO polling and the optional GDO0 interrupt are disabled, and commands from the physical remote will not synchronize Home Assistant state. SPI MISO is still required for CC2500 readiness during transmission.
 
@@ -48,7 +50,7 @@ Use the SPI pins configured in the ESPHome `spi:` block; their numbers depend on
 | 7 | GDO0 | GPIO4 | Optional receive interrupt (`gdo0_pin`). Leave unconnected when using polling. |
 | 8 | CSN | GPIO5 | Chip select (`cs_pin`). |
 
-For an ESP32-C6-DevKitC-1 using the included example, wire:
+For an ESP32-C6-DevKitC-1, the corresponding CC2500 wiring is:
 
 | CC2500 board pin | Signal | ESP32-C6-DevKitC-1 pin | Purpose |
 | --- | --- | --- | --- |
@@ -57,17 +59,34 @@ For an ESP32-C6-DevKitC-1 using the included example, wire:
 | 3 | SI / MOSI | GPIO7 | SPI controller-to-radio data. |
 | 4 | SCLK | GPIO6 | SPI clock. |
 | 5 | SO / MISO | GPIO3 | SPI radio-to-controller data and the ready signal. |
-| 6 | GDO2 | - | Not connected in this example. |
+| 6 | GDO2 | - | Not connected. |
 | 7 | GDO0 | GPIO2 | Optional receive interrupt (`gdo0_pin`). Leave unconnected when using polling. |
 | 8 | CSN | GPIO0 | Chip select (`cs_pin`). |
+
+The ESP32-C6-DevKitC-1 GPIOs used above (GPIO0, GPIO2, GPIO3, GPIO6, and GPIO7) are available on the board headers; GPIO3 is J1 pin 13. GPIO6 and GPIO7 are also the external JTAG MTCK and MTDO pins, respectively, so avoid using them for SPI if you need external JTAG debugging. This GPIO3 connection applies to the DevKitC-1, not the XIAO.
+
+For the Seeed Studio XIAO ESP32C6, use the D labels on its headers as shown below. This is a different board from the ESP32-C6-DevKitC-1, so do not use the DevKitC-1 GPIO assignments for the XIAO.
+
+| CC2500 board pin | Signal | XIAO pin | GPIO | Purpose |
+| --- | --- | --- | --- | --- |
+| 1 | GND | GND | - | Common ground. |
+| 2 | VCC | 3V3 | - | 3.3 V supply; do not connect to 5 V. |
+| 3 | SI / MOSI | D10 | GPIO18 | SPI controller-to-radio data. |
+| 4 | SCLK | D8 | GPIO19 | SPI clock. |
+| 5 | SO / MISO | D9 | GPIO20 | SPI radio-to-controller data and ready signal. |
+| 6 | GDO2 | - | - | Not connected. |
+| 7 | GDO0 | D2 | GPIO2 | Optional receive interrupt (`gdo0_pin`); unused when RX is disabled. |
+| 8 | CSN | D0 | GPIO0 | Chip select (`cs_pin`). |
+
+XIAO D-pin mapping: D0=GPIO0, D1=GPIO1, D2=GPIO2, D3=GPIO21, D4=GPIO22, D5=GPIO23, D6=GPIO16, D7=GPIO17, D8=GPIO19, D9=GPIO20, and D10=GPIO18. GPIO3 is used for the XIAO's RF-switch power and is not one of its D0-D10 header pins; use D9/GPIO20 for MISO. See Seeed's [XIAO ESP32C6 pin map](https://wiki.seeedstudio.com/xiao_esp32c6_getting_started/#pin-map).
 
 If your board uses different SPI pins, configure `clk_pin`, `mosi_pin`, and `miso_pin` for those pins. The component automatically uses the configured MISO GPIO as the ready signal. Configure `cs_pin` and `gdo0_pin` to match your wiring. ESP32-C6 requires the ESP-IDF framework; this component uses ESPHome's SPI and GPIO interfaces and works with ESP-IDF. The ESP32 and CC2500 must share ground and use 3.3 V logic.
 
 Use an ESP32 board and ensure the SPI and GPIO pin numbers match your wiring. ESP32-C6 requires the ESP-IDF framework. The light supports on/off, brightness, and tunable white from 175 to 333 mireds.
 
-### ESP32-C6-DevKitC-1 example
+### Seeed Studio XIAO ESP32C6 example
 
-See [example-esp32-c6.yaml](./example-esp32-c6.yaml) for a complete ESP-IDF configuration. Its sample pin assignments are SCLK GPIO6, MOSI GPIO7, MISO/ready GPIO3, CSn GPIO0, and optional GDO0 GPIO2. The ready signal is automatically read from the MISO GPIO, so the pin is configured only once. Check your board revision and existing peripherals before using these pins.
+See [example-esp32-c6.yaml](./example-esp32-c6.yaml) for a complete ESP-IDF configuration for the XIAO. It uses D8/GPIO19 for SCLK, D10/GPIO18 for MOSI, D9/GPIO20 for MISO, and D0/GPIO0 for CSN. The optional GDO0 pin is D2/GPIO2; it is unused while RX is disabled.
 
 ## CC2500 data format
 
