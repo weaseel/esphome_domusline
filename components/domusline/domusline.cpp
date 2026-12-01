@@ -66,6 +66,9 @@ DomusLine::DomusLine() : PollingComponent(200) {}
         
         ESP_LOGD("domusline", "Initializing CC2500");
         initialize_cc2500();
+        if (radio_io_failed_)
+            return;
+
         if (gdo0_pin_ != nullptr)
         {
             this->gdo0_pin_->setup();
@@ -223,7 +226,7 @@ DomusLine::DomusLine() : PollingComponent(200) {}
                 radio_io_failed_ = true;
                 ESP_LOGE("domusline", "CC2500 MISO did not become ready within %u us; stopping radio I/O",
                          CC2500_READY_TIMEOUT_US);
-                this->mark_failed();
+                this->mark_failed(LOG_STR("CC2500 MISO ready timeout"));
                 return false;
             }
             delayMicroseconds(2);
@@ -459,12 +462,18 @@ DomusLine::DomusLine() : PollingComponent(200) {}
     void DomusLine::initialize_cc2500()
     {
         send_cc2500_strobe(Cc2500Strobe::SIDLE);
+        if (radio_io_failed_)
+            return;
+
         this->enable();
         delayMicroseconds(10);
         this->disable();
         delayMicroseconds(300);
 
         send_cc2500_strobe(Cc2500Strobe::SRES);
+        if (radio_io_failed_)
+            return;
+
         delayMicroseconds(300);
 
         write_cc2500_register(Cc2500Register::IOCFG0, gdo0_signal_config());
@@ -518,17 +527,38 @@ DomusLine::DomusLine() : PollingComponent(200) {}
         const uint8_t pa_table[] = {0xFF, 0xFE, 0xBB, 0xA9, 0x7F, 0x6E, 0x97, 0xC5};
         write_cc2500_burst(Cc2500Register::PATABLE, pa_table, sizeof(pa_table));
 
+        if (radio_io_failed_)
+            return;
+
         send_cc2500_strobe(Cc2500Strobe::SCAL);
+        if (radio_io_failed_)
+            return;
+
         delay(3);
         send_cc2500_strobe(Cc2500Strobe::SRX);
+        if (radio_io_failed_)
+            return;
+
         delay(2);
 
         for (uint8_t attempt = 0; attempt < 5; attempt++)
         {
             send_cc2500_strobe(Cc2500Strobe::SIDLE);
+            if (radio_io_failed_)
+                return;
+
             send_cc2500_strobe(Cc2500Strobe::SFTX);
+            if (radio_io_failed_)
+                return;
+
             send_domusline_command(DomusLineCommand::SET_COLOR_TEMPERATURE, 0x2C);
+            if (radio_io_failed_)
+                return;
+
             send_cc2500_strobe(Cc2500Strobe::STX);
+            if (radio_io_failed_)
+                return;
+
             delay(3);
         }
         enter_cc2500_receive_mode();
@@ -541,6 +571,9 @@ DomusLine::DomusLine() : PollingComponent(200) {}
 
     void DomusLine::send_domusline_command_raw(uint8_t opcode, uint8_t argument)
     {
+        if (radio_io_failed_)
+            return;
+
         const uint8_t payload[] = {0x05, 0x7A, 0xEF, opcode, argument,
                                    0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
         uint8_t fifo_packet[] = {0x0E, 0x68, 0x05, 0x7A, 0xEF, opcode, argument,
