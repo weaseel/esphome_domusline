@@ -1,3 +1,7 @@
+import logging
+import subprocess
+from pathlib import Path
+
 import esphome.codegen as cg
 import esphome.config_validation as cv
 from esphome import final_validate as fv, pins
@@ -9,6 +13,8 @@ from esphome.const import (
     CONF_OUTPUT_ID,
     CONF_SPI_ID,
 )
+
+_LOGGER = logging.getLogger(__name__)
 
 DEPENDENCIES = ["esp32", "spi"]
 AUTO_LOAD = []
@@ -65,11 +71,34 @@ def _final_validate(config):
 FINAL_VALIDATE_SCHEMA = _final_validate
 
 
+def _get_git_revision():
+    repo_root = Path(__file__).resolve().parents[2]
+    try:
+        revision = subprocess.check_output(
+            ["git", "-C", str(repo_root), "rev-parse", "--short=12", "HEAD"],
+            stderr=subprocess.DEVNULL,
+            text=True,
+        ).strip()
+        has_local_changes = subprocess.check_output(
+            ["git", "-C", str(repo_root), "status", "--porcelain"],
+            stderr=subprocess.DEVNULL,
+            text=True,
+        ).strip()
+        return f"{revision}-dirty" if has_local_changes else revision
+    except (OSError, subprocess.CalledProcessError) as err:
+        _LOGGER.warning(
+            "Could not determine Domus Line Git revision; boot log will show 'unknown': %s",
+            err,
+        )
+        return "unknown"
+
+
 async def to_code(config):
     var = cg.new_Pvariable(config[CONF_OUTPUT_ID])
     await cg.register_component(var, config)
     await light.register_light(var, config)
     await spi.register_spi_device(var, config)
+    cg.add(var.set_version(_get_git_revision()))
     cg.add(var.set_ready_pin(config[CONF_READY_PIN]))
     if CONF_GDO0_PIN in config:
         await cg.add_pin(var.set_gdo0_pin, config[CONF_GDO0_PIN])

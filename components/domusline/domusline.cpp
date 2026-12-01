@@ -26,6 +26,7 @@ DomusLine::DomusLine() : PollingComponent(200) {}
 
     void DomusLine::set_ready_pin(uint8_t pin) { ready_pin_ = pin; }
     void DomusLine::set_gdo0_pin(GPIOPin *pin) { gdo0_pin_ = pin; }
+    void DomusLine::set_version(const char *version) { version_ = version; }
 
     void IRAM_ATTR DomusLine::gdo0_interrupt(DomusLine *arg)
     {
@@ -55,6 +56,7 @@ DomusLine::DomusLine() : PollingComponent(200) {}
 
     void DomusLine::setup() 
     {        
+        ESP_LOGI("domusline", "Domus Line component revision: %s", version_);
         this->spi_setup();
         delay(10);
         this->enable();
@@ -464,7 +466,7 @@ DomusLine::DomusLine() : PollingComponent(200) {}
         write_cc2500_register(Cc2500Register::PKTCTRL1, 0x0C);
         write_cc2500_register(Cc2500Register::PKTCTRL0, 0x05);
         write_cc2500_register(Cc2500Register::ADDR, 0x01);
-        write_cc2500_register(Cc2500Register::PKTLEN, 0xFF);
+        write_cc2500_register(Cc2500Register::PKTLEN, CC2500_MAX_RX_PACKET_LENGTH);
 
         (void) read_cc2500_register(Cc2500Register::MDMCFG1);
 
