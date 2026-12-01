@@ -8,6 +8,8 @@ constexpr uint8_t CC2500_GDO0_SYNC_WORD = 0x06;
 constexpr uint8_t CC2500_GDO0_PACKET_CRC_OK = 0x07;
 constexpr uint8_t CC2500_GDO0_HIGH_IMPEDANCE = 0x2E;
 constexpr uint32_t CC2500_READY_TIMEOUT_US = 10000;
+constexpr uint8_t CC2500_MCSM1_IDLE_AFTER_RX = 0x30;
+constexpr uint8_t CC2500_MCSM1_RX_AFTER_RX = 0x3C;
 
 namespace esphome {
 namespace domusline {
@@ -500,7 +502,8 @@ DomusLine::DomusLine() : PollingComponent(200) {}
         write_cc2500_register(Cc2500Register::FREND1, 0xB6);
         write_cc2500_register(Cc2500Register::FREND0, 0x10);
         write_cc2500_register(Cc2500Register::MCSM2, 0x07);
-        write_cc2500_register(Cc2500Register::MCSM1, 0x30);
+        write_cc2500_register(Cc2500Register::MCSM1,
+                              rx_enabled_ ? CC2500_MCSM1_RX_AFTER_RX : CC2500_MCSM1_IDLE_AFTER_RX);
         write_cc2500_register(Cc2500Register::MCSM0, 0x18);
         write_cc2500_register(Cc2500Register::FOCCFG, 0x1D);
         write_cc2500_register(Cc2500Register::BSCFG, 0x1C);
