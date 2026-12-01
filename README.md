@@ -24,11 +24,14 @@ light:
   - platform: domusline
     name: "Domus Line"
     cs_pin: 5
+    rx_enabled: true
     # Optional: connect CC2500 GDO0 to ESP32 GPIO4 for interrupt-driven RX
     gdo0_pin: 4
 ```
 
-The component defaults to `cs_pin: 5`, matching the original implementation. It automatically uses the SPI bus `miso_pin` as the CC2500 ready signal, so no separate `ready_pin` setting is needed. Existing configurations may keep `ready_pin`, but it must match `miso_pin`. `gdo0_pin` is optional: when configured, the CC2500 signals a CRC-valid received packet on GDO0 and the ESP32 handles it by interrupt; without it, the component polls the receive FIFO every 5 ms.
+`rx_enabled` controls reception and defaults to `true`. Set it to `false` to disable RX; the CC2500 then stays idle between transmissions, FIFO polling and the optional GDO0 interrupt are disabled, and commands from the physical remote will not synchronize Home Assistant state. SPI MISO is still required for CC2500 readiness during transmission.
+
+The component defaults to `cs_pin: 5`, matching the original implementation. It automatically uses the SPI bus `miso_pin` as the CC2500 ready signal, so no separate `ready_pin` setting is needed. Existing configurations may keep `ready_pin`, but it must match `miso_pin`. `gdo0_pin` is optional when RX is enabled: when configured, the CC2500 signals a CRC-valid received packet on GDO0 and the ESP32 handles it by interrupt; without it, the component polls the receive FIFO every 5 ms.
 
 ### Wiring
 

@@ -24,6 +24,7 @@ light:
     output_id: domusline_radio
     name: "Domus Line"
     cs_pin: 5
+    rx_enabled: true
     gdo0_pin: 4
 
 api:

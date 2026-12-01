@@ -6,6 +6,7 @@ constexpr uint8_t CC2500_MAX_RX_PACKET_LENGTH = 61;
 constexpr uint8_t DOMUSLINE_RF_PAYLOAD_LENGTH = 14;
 constexpr uint8_t CC2500_GDO0_SYNC_WORD = 0x06;
 constexpr uint8_t CC2500_GDO0_PACKET_CRC_OK = 0x07;
+constexpr uint8_t CC2500_GDO0_HIGH_IMPEDANCE = 0x2E;
 constexpr uint32_t CC2500_READY_TIMEOUT_US = 10000;
 
 namespace esphome {
@@ -27,6 +28,7 @@ DomusLine::DomusLine() : PollingComponent(200) {}
 
     void DomusLine::set_ready_pin(uint8_t pin) { ready_pin_ = pin; }
     void DomusLine::set_gdo0_pin(GPIOPin *pin) { gdo0_pin_ = pin; }
+    void DomusLine::set_rx_enabled(bool enabled) { rx_enabled_ = enabled; }
     void DomusLine::set_version(const char *version) { version_ = version; }
 
     void IRAM_ATTR DomusLine::gdo0_interrupt(DomusLine *arg)
@@ -38,6 +40,8 @@ DomusLine::DomusLine() : PollingComponent(200) {}
 
     uint8_t DomusLine::gdo0_signal_config() const
     {
+        if (!rx_enabled_)
+            return CC2500_GDO0_HIGH_IMPEDANCE;
         return gdo0_pin_ != nullptr ? CC2500_GDO0_PACKET_CRC_OK : CC2500_GDO0_SYNC_WORD;
     }
 
@@ -58,6 +62,7 @@ DomusLine::DomusLine() : PollingComponent(200) {}
     void DomusLine::setup() 
     {        
         ESP_LOGI("domusline", "Domus Line component revision: %s", version_);
+        ESP_LOGI("domusline", "RX: %s", rx_enabled_ ? "enabled" : "disabled");
         this->spi_setup();
         delay(10);
         this->enable();
@@ -69,7 +74,7 @@ DomusLine::DomusLine() : PollingComponent(200) {}
         if (radio_io_failed_)
             return;
 
-        if (gdo0_pin_ != nullptr)
+        if (rx_enabled_ && gdo0_pin_ != nullptr)
         {
             this->gdo0_pin_->setup();
             if (this->gdo0_pin_->is_internal())
@@ -104,7 +109,7 @@ DomusLine::DomusLine() : PollingComponent(200) {}
 
     void DomusLine::loop()
     {
-        if (radio_io_failed_)
+        if (!rx_enabled_ || radio_io_failed_)
             return;
 
         const uint32_t now = millis();
@@ -456,7 +461,7 @@ DomusLine::DomusLine() : PollingComponent(200) {}
         pending_rx_packet_length = 0;
         send_cc2500_strobe(Cc2500Strobe::SIDLE);
         send_cc2500_strobe(Cc2500Strobe::SFRX);
-        enter_cc2500_receive_mode();
+        set_cc2500_idle_or_receive_mode();
     }
 
     void DomusLine::initialize_cc2500()
@@ -535,9 +540,12 @@ DomusLine::DomusLine() : PollingComponent(200) {}
             return;
 
         delay(3);
-        send_cc2500_strobe(Cc2500Strobe::SRX);
-        if (radio_io_failed_)
-            return;
+        if (rx_enabled_)
+        {
+            send_cc2500_strobe(Cc2500Strobe::SRX);
+            if (radio_io_failed_)
+                return;
+        }
 
         delay(2);
 
@@ -561,7 +569,7 @@ DomusLine::DomusLine() : PollingComponent(200) {}
 
             delay(3);
         }
-        enter_cc2500_receive_mode();
+        set_cc2500_idle_or_receive_mode();
     }
 
     void DomusLine::send_domusline_command(DomusLineCommand command, uint8_t argument)
@@ -602,7 +610,7 @@ DomusLine::DomusLine() : PollingComponent(200) {}
             send_cc2500_strobe(Cc2500Strobe::STX);
             delay(repeat_delay_ms);
         }
-        enter_cc2500_receive_mode();
+        set_cc2500_idle_or_receive_mode();
     }
 
     void DomusLine::turn_light_on(uint8_t currentTemperature)
@@ -638,10 +646,11 @@ DomusLine::DomusLine() : PollingComponent(200) {}
                                           DOMUSLINE_COLOR_TEMPERATURE_REPEAT_DELAY_MS);
     }
 
-    void DomusLine::enter_cc2500_receive_mode()
+    void DomusLine::set_cc2500_idle_or_receive_mode()
     {
         send_cc2500_strobe(Cc2500Strobe::SIDLE);
-        send_cc2500_strobe(Cc2500Strobe::SRX);
+        if (rx_enabled_)
+            send_cc2500_strobe(Cc2500Strobe::SRX);
     }
 
     uint8_t DomusLine::calculate_domusline_xor_checksum(const uint8_t *data, std::size_t length)

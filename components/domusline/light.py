@@ -21,6 +21,7 @@ AUTO_LOAD = []
 
 CONF_READY_PIN = "ready_pin"
 CONF_GDO0_PIN = "gdo0_pin"
+CONF_RX_ENABLED = "rx_enabled"
 
 domusline_ns = cg.esphome_ns.namespace("domusline")
 DomusLine = domusline_ns.class_(
@@ -33,6 +34,7 @@ CONFIG_SCHEMA = (
             cv.GenerateID(CONF_OUTPUT_ID): cv.declare_id(DomusLine),
             cv.Optional(CONF_READY_PIN): cv.int_range(min=0, max=39),
             cv.Optional(CONF_GDO0_PIN): pins.internal_gpio_input_pin_schema,
+            cv.Optional(CONF_RX_ENABLED, default=True): cv.boolean,
         }
     )
     .extend(cv.COMPONENT_SCHEMA)
@@ -100,5 +102,6 @@ async def to_code(config):
     await spi.register_spi_device(var, config)
     cg.add(var.set_version(_get_git_revision()))
     cg.add(var.set_ready_pin(config[CONF_READY_PIN]))
+    cg.add(var.set_rx_enabled(config[CONF_RX_ENABLED]))
     if CONF_GDO0_PIN in config:
         await cg.add_pin(var.set_gdo0_pin, config[CONF_GDO0_PIN])

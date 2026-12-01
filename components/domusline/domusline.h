@@ -22,6 +22,7 @@ class DomusLine : public PollingComponent,
 
   void set_ready_pin(uint8_t pin);
   void set_gdo0_pin(GPIOPin *pin);
+  void set_rx_enabled(bool enabled);
   void set_version(const char *version);
   void send_test_command(int opcode, int argument, int repetitions);
 
@@ -134,11 +135,12 @@ class DomusLine : public PollingComponent,
   void increase_light_brightness();
   void decrease_light_brightness();
   void set_light_color_temperature(uint8_t current_temperature);
-  void enter_cc2500_receive_mode();
+  void set_cc2500_idle_or_receive_mode();
   uint8_t calculate_domusline_xor_checksum(const uint8_t *data, std::size_t length);
 
   uint8_t ready_pin_{19};
   GPIOPin *gdo0_pin_{nullptr};
+  bool rx_enabled_{true};
   const char *version_{"unknown"};
   uint8_t actualBrightness = 10;
   uint8_t setBrightness = 10;
